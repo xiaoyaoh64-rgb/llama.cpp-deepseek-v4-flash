@@ -1,0 +1,50 @@
+pipeline:
+  id: pipeline_xiaoyaoh64_rgb_llama_cpp_deepseek_v4_flash_build_ec7a
+  name: pipeline_xiaoyaoh64_rgb_llama_cpp_deepseek_v4_flash_build_ec7a
+  stages:
+    - name: Build and Test
+      id: build_and_test
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      steps:
+        - name: Install Dependencies
+          id: install_deps
+          run:
+            shell: bash
+            script: |-
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq build-essential libssl-dev ninja-build
+        - name: Build
+          id: build
+          run:
+            shell: bash
+            script: |-
+              export CI=true
+              cmake -B build \
+                -G "Ninja" \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DGGML_RPC=ON
+              cmake --build build --config Release -j $(nproc)
+        - name: Test
+          id: test
+          run:
+            shell: bash
+            script: |-
+              export CI=true
+              export GGML_NLOOP=3
+              export GGML_N_THREADS=1
+              mkdir -p .harness/reports
+              cd build
+              ctest -L main --verbose --timeout 900 --output-junit ../.harness/reports/junit.xml
+            report:
+              type: junit
+              paths:
+                - .harness/reports/junit.xml
+  tags:
+    onboarding: "true"
